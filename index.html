@@ -3,67 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bitcoin Lost Finder 5.0</title>
+<title>Bitcoin Lost Finder 6.0</title>
 <style>
-body{margin:0;background:#0b1220;color:white;font-family:Tahoma;padding:20px}
+body{background:#0b1220;color:white;font-family:Tahoma;padding:18px}
 main{max-width:650px;margin:auto}
-.panel{background:#131f32;border:1px solid #26364d;border-radius:16px;padding:20px;margin:15px 0}
-h1{text-align:center;color:#f4b942}
-input,button{box-sizing:border-box;width:100%;padding:15px;border-radius:10px;margin-top:10px}
-input{background:#0c1524;color:white;border:1px solid #526078}
-button{background:#f4b942;border:0;font-weight:bold;font-size:16px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:#0c1524;padding:15px;border-radius:10px}
-small{color:#9eafc5}
-strong{display:block;margin-top:10px;overflow-wrap:anywhere}
+.panel{background:#131f32;padding:20px;border-radius:15px;margin:15px 0}
+h2{color:#f4b942;text-align:center}
+button{width:100%;padding:14px;background:#f4b942;border:0;border-radius:10px;font-weight:bold;margin-top:12px}
+input{width:100%;box-sizing:border-box;padding:14px;border-radius:8px;margin-top:10px}
+.result{background:#0b1220;padding:12px;margin-top:10px;border-radius:8px;overflow-wrap:anywhere}
+small{color:#aab8ca;line-height:2}
 </style>
 </head>
 <body>
 <main>
-<h1>₿ Bitcoin Lost Finder 5.0</h1>
+<h2>₿ Bitcoin Lost Finder 6.0</h2>
+
 <div class="panel">
-<label>آدرس عمومی بیت‌کوین</label>
-<input id="address" placeholder="آدرس بیت‌کوین را وارد کن">
-<button id="search">بررسی آدرس</button>
-<p id="status">آماده بررسی هستیم.</p>
+<h3>جست‌وجوی آدرس‌های قدیمی</h3>
+<button id="start">شروع جست‌وجو</button>
+<p id="status">آماده شروع</p>
+<div id="results"></div>
+<small>این نسخه هنوز به فهرست جامع آدرس‌های قدیمی متصل نیست. هیچ آدرس یا موجودی ساختگی نمایش داده نمی‌شود.</small>
 </div>
-<div id="results" class="panel" style="display:none">
-<h3>نتیجه بررسی</h3>
-<div class="grid">
-<div class="stat"><small>موجودی فعلی</small><strong id="balance">—</strong></div>
-<div class="stat"><small>کل دریافتی</small><strong id="received">—</strong></div>
-<div class="stat"><small>کل خرج‌شده</small><strong id="spent">—</strong></div>
-<div class="stat"><small>تعداد تراکنش‌ها</small><strong id="txs">—</strong></div>
+
+<div class="panel">
+<h3>بررسی آدرس عمومی</h3>
+<input id="address" placeholder="آدرس عمومی بیت‌کوین">
+<button id="check">بررسی آدرس</button>
+<div id="info"></div>
 </div>
-</div>
-<p style="color:#9eafc5;font-size:12px;line-height:2">
-این سایت فقط اطلاعات عمومی بلاکچین را می‌خواند و نمی‌تواند کلید خصوصی یا کیف پول گمشده را پیدا کند. هرگز عبارت بازیابی خود را وارد نکن.
-</p>
 </main>
+
 <script>
 const $=id=>document.getElementById(id);
-const btc=n=>(n/100000000).toFixed(8)+' BTC';
 
-$('search').onclick=async()=>{
-const a=$('address').value.trim();
-if(!a){$('status').textContent='آدرس را وارد کن';return}
-$('search').disabled=true;
-$('status').textContent='در حال بررسی...';
-$('results').style.display='none';
-try{
-const r=await fetch('https://mempool.space/api/address/'+encodeURIComponent(a));
-if(!r.ok)throw Error('آدرس معتبر نیست یا اطلاعات دریافت نشد');
-const d=await r.json(),c=d.chain_stats||{},m=d.mempool_stats||{};
-const received=(c.funded_txo_sum||0)+(m.funded_txo_sum||0);
-const spent=(c.spent_txo_sum||0)+(m.spent_txo_sum||0);
-$('balance').textContent=btc(received-spent);
-$('received').textContent=btc(received);
-$('spent').textContent=btc(spent);
-$('txs').textContent=((c.tx_count||0)+(m.tx_count||0)).toLocaleString();
-$('results').style.display='block';
-$('status').textContent='بررسی موفق بود';
-}catch(e){$('status').textContent=e.message}
-finally{$('search').disabled=false}
+$('start').onclick=()=>{
+ $('status').textContent=
+ 'برای جست‌وجوی خودکار، ابتدا باید منبع واقعی آدرس‌های قدیمی متصل شود.';
+ $('results').textContent='';
+};
+
+$('check').onclick=async()=>{
+ const a=$('address').value.trim();
+ if(!a){$('info').textContent='آدرس را وارد کن';return}
+ $('info').textContent='در حال بررسی...';
+ try{
+  const r=await fetch('https://mempool.space/api/address/'+encodeURIComponent(a));
+  if(!r.ok)throw Error('آدرس معتبر نیست');
+  const d=await r.json();
+  const c=d.chain_stats||{};
+  const m=d.mempool_stats||{};
+  const received=(c.funded_txo_sum||0)+(m.funded_txo_sum||0);
+  const spent=(c.spent_txo_sum||0)+(m.spent_txo_sum||0);
+  $('info').innerHTML=
+  '<div class="result">موجودی: '+((received-spent)/1e8).toFixed(8)+' BTC</div>'+
+  '<div class="result">کل دریافتی: '+(received/1e8).toFixed(8)+' BTC</div>'+
+  '<div class="result">کل خرج‌شده: '+(spent/1e8).toFixed(8)+' BTC</div>'+
+  '<div class="result">تعداد تراکنش‌ها: '+((c.tx_count||0)+(m.tx_count||0))+'</div>';
+ }catch(e){$('info').textContent=e.message}
 };
 </script>
 </body>
