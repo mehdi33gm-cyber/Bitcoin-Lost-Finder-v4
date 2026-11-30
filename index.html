@@ -3,78 +3,69 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bitcoin Lost Finder 7.0</title>
+<title>Bitcoin Lost Finder 8.0</title>
 <style>
 body{background:#0b1220;color:white;font-family:Tahoma;padding:18px}
 main{max-width:650px;margin:auto}
-.panel{background:#131f32;padding:20px;border-radius:15px;margin:15px 0}
+.panel,.result{background:#131f32;padding:16px;border-radius:12px;margin:12px 0}
 h2{color:#f4b942;text-align:center}
-button{width:100%;padding:15px;background:#f4b942;border:0;border-radius:10px;font-weight:bold;margin-top:12px}
-input{width:100%;box-sizing:border-box;padding:14px;border-radius:8px;margin-top:10px}
-.result{background:#0b1220;padding:12px;margin-top:10px;border-radius:8px;overflow-wrap:anywhere}
+button{width:100%;padding:15px;background:#f4b942;border:0;border-radius:10px;font-weight:bold}
+.result{overflow-wrap:anywhere}
 small{color:#aab8ca;line-height:2}
+a{color:#f4b942}
 </style>
 </head>
 <body>
 <main>
-<h2>₿ Bitcoin Lost Finder 7.0</h2>
-
+<h2>₿ Bitcoin Lost Finder 8.0</h2>
 <div class="panel">
 <h3>جست‌وجوی آدرس‌های قدیمی</h3>
 <button id="start">شروع جست‌وجو</button>
 <p id="status">آماده جست‌وجو</p>
 <div id="results"></div>
-<small>این نسخه هنوز به فهرست خودکار آدرس‌های قدیمی متصل نیست.</small>
-</div>
-
-<div class="panel">
-<h3>بررسی آدرس بیت‌کوین</h3>
-<input id="address" placeholder="آدرس عمومی بیت‌کوین">
-<button id="check">بررسی آدرس</button>
-<div id="info"></div>
+<small>فهرست نمونه و محدود است؛ غیرفعال بودن به معنی گم‌شدن قطعی کیف پول نیست.</small>
 </div>
 </main>
-
 <script>
+const addresses=[
+"1LruNZjwamWJXThX2Y8C2d47QqhAkkc5os",
+"3LQUu4v9z6KNch71j7kbj8GPeAGUo1FW6a",
+"bc1q7ydrtdn8z62xhslqyqtyt38mm4e2c4h3mxjkug",
+"bc1qx9t2l3pyny2spqpqlye8svce70nppwtaxwdrp4",
+"3FHNBLobJnbCTFTVakh5TXmEneyf5PT61B",
+"12ib7dApVFvg82TXKycWBNpN8kFyiAN1dr"
+];
 const $=id=>document.getElementById(id);
-
-async function checkAddress(address){
- const r=await fetch(
-  'https://mempool.space/api/address/'+encodeURIComponent(address)
- );
- if(!r.ok)throw Error('خطا در دریافت اطلاعات');
- const d=await r.json();
- const c=d.chain_stats||{};
- const m=d.mempool_stats||{};
- const received=(c.funded_txo_sum||0)+(m.funded_txo_sum||0);
- const spent=(c.spent_txo_sum||0)+(m.spent_txo_sum||0);
- return {
-  balance:received-spent,
-  received,
-  spent,
-  tx:(c.tx_count||0)+(m.tx_count||0)
- };
-}
-
-$('start').onclick=()=>{
- $('status').textContent=
- 'برای جست‌وجوی خودکار، اتصال منبع آدرس‌های قدیمی لازم است.';
- $('results').innerHTML=
- '<a style="color:#f4b942" href="https://cyrptocrime.com/dormant/" target="_blank">مشاهده فهرست آدرس‌های قدیمی</a>';
-};
-
-$('check').onclick=async()=>{
- const a=$('address').value.trim();
- if(!a){$('info').textContent='آدرس را وارد کن';return}
- $('info').textContent='در حال بررسی...';
- try{
-  const x=await checkAddress(a);
-  $('info').innerHTML=
-  '<div class="result">موجودی: '+(x.balance/1e8).toFixed(8)+' BTC</div>'+
-  '<div class="result">دریافتی: '+(x.received/1e8).toFixed(8)+' BTC</div>'+
-  '<div class="result">خرج‌شده: '+(x.spent/1e8).toFixed(8)+' BTC</div>'+
-  '<div class="result">تعداد تراکنش: '+x.tx+'</div>';
- }catch(e){$('info').textContent=e.message}
+$('start').onclick=async()=>{
+ const b=$('start');b.disabled=true;
+ $('results').replaceChildren();
+ $('status').textContent='در حال بررسی آدرس‌ها...';
+ let found=[];
+ for(const a of addresses){
+  try{
+   const r=await fetch('https://mempool.space/api/address/'+a);
+   if(!r.ok)continue;
+   const d=await r.json(),c=d.chain_stats||{},m=d.mempool_stats||{};
+   const sat=(c.funded_txo_sum||0)+(m.funded_txo_sum||0)
+    -(c.spent_txo_sum||0)-(m.spent_txo_sum||0);
+   if(sat>0)found.push({a,sat});
+  }catch(e){}
+ }
+ found.sort((x,y)=>y.sat-x.sat);
+ for(const x of found){
+  const card=document.createElement('div');card.className='result';
+  const address=document.createElement('div');address.textContent=x.a;
+  const balance=document.createElement('strong');
+  balance.textContent=(x.sat/1e8).toFixed(8)+' BTC';
+  const link=document.createElement('a');
+  link.href='https://mempool.space/address/'+x.a;
+  link.target='_blank';link.rel='noopener';
+  link.textContent='مشاهده آدرس';
+  card.append(address,balance,link);
+  $('results').append(card);
+ }
+ $('status').textContent='تمام شد؛ '+found.length+' آدرس دارای موجودی مثبت از '+addresses.length+' آدرس بررسی شد.';
+ b.disabled=false;
 };
 </script>
 </body>
