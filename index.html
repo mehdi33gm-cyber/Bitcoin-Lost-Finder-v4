@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bitcoin Lost Finder 6.0</title>
+<title>Bitcoin Lost Finder 7.0</title>
 <style>
 body{background:#0b1220;color:white;font-family:Tahoma;padding:18px}
 main{max-width:650px;margin:auto}
 .panel{background:#131f32;padding:20px;border-radius:15px;margin:15px 0}
 h2{color:#f4b942;text-align:center}
-button{width:100%;padding:14px;background:#f4b942;border:0;border-radius:10px;font-weight:bold;margin-top:12px}
+button{width:100%;padding:15px;background:#f4b942;border:0;border-radius:10px;font-weight:bold;margin-top:12px}
 input{width:100%;box-sizing:border-box;padding:14px;border-radius:8px;margin-top:10px}
 .result{background:#0b1220;padding:12px;margin-top:10px;border-radius:8px;overflow-wrap:anywhere}
 small{color:#aab8ca;line-height:2}
@@ -17,18 +17,18 @@ small{color:#aab8ca;line-height:2}
 </head>
 <body>
 <main>
-<h2>₿ Bitcoin Lost Finder 6.0</h2>
+<h2>₿ Bitcoin Lost Finder 7.0</h2>
 
 <div class="panel">
 <h3>جست‌وجوی آدرس‌های قدیمی</h3>
 <button id="start">شروع جست‌وجو</button>
-<p id="status">آماده شروع</p>
+<p id="status">آماده جست‌وجو</p>
 <div id="results"></div>
-<small>این نسخه هنوز به فهرست جامع آدرس‌های قدیمی متصل نیست. هیچ آدرس یا موجودی ساختگی نمایش داده نمی‌شود.</small>
+<small>این نسخه هنوز به فهرست خودکار آدرس‌های قدیمی متصل نیست.</small>
 </div>
 
 <div class="panel">
-<h3>بررسی آدرس عمومی</h3>
+<h3>بررسی آدرس بیت‌کوین</h3>
 <input id="address" placeholder="آدرس عمومی بیت‌کوین">
 <button id="check">بررسی آدرس</button>
 <div id="info"></div>
@@ -38,10 +38,29 @@ small{color:#aab8ca;line-height:2}
 <script>
 const $=id=>document.getElementById(id);
 
+async function checkAddress(address){
+ const r=await fetch(
+  'https://mempool.space/api/address/'+encodeURIComponent(address)
+ );
+ if(!r.ok)throw Error('خطا در دریافت اطلاعات');
+ const d=await r.json();
+ const c=d.chain_stats||{};
+ const m=d.mempool_stats||{};
+ const received=(c.funded_txo_sum||0)+(m.funded_txo_sum||0);
+ const spent=(c.spent_txo_sum||0)+(m.spent_txo_sum||0);
+ return {
+  balance:received-spent,
+  received,
+  spent,
+  tx:(c.tx_count||0)+(m.tx_count||0)
+ };
+}
+
 $('start').onclick=()=>{
  $('status').textContent=
- 'برای جست‌وجوی خودکار، ابتدا باید منبع واقعی آدرس‌های قدیمی متصل شود.';
- $('results').textContent='';
+ 'برای جست‌وجوی خودکار، اتصال منبع آدرس‌های قدیمی لازم است.';
+ $('results').innerHTML=
+ '<a style="color:#f4b942" href="https://cyrptocrime.com/dormant/" target="_blank">مشاهده فهرست آدرس‌های قدیمی</a>';
 };
 
 $('check').onclick=async()=>{
@@ -49,18 +68,12 @@ $('check').onclick=async()=>{
  if(!a){$('info').textContent='آدرس را وارد کن';return}
  $('info').textContent='در حال بررسی...';
  try{
-  const r=await fetch('https://mempool.space/api/address/'+encodeURIComponent(a));
-  if(!r.ok)throw Error('آدرس معتبر نیست');
-  const d=await r.json();
-  const c=d.chain_stats||{};
-  const m=d.mempool_stats||{};
-  const received=(c.funded_txo_sum||0)+(m.funded_txo_sum||0);
-  const spent=(c.spent_txo_sum||0)+(m.spent_txo_sum||0);
+  const x=await checkAddress(a);
   $('info').innerHTML=
-  '<div class="result">موجودی: '+((received-spent)/1e8).toFixed(8)+' BTC</div>'+
-  '<div class="result">کل دریافتی: '+(received/1e8).toFixed(8)+' BTC</div>'+
-  '<div class="result">کل خرج‌شده: '+(spent/1e8).toFixed(8)+' BTC</div>'+
-  '<div class="result">تعداد تراکنش‌ها: '+((c.tx_count||0)+(m.tx_count||0))+'</div>';
+  '<div class="result">موجودی: '+(x.balance/1e8).toFixed(8)+' BTC</div>'+
+  '<div class="result">دریافتی: '+(x.received/1e8).toFixed(8)+' BTC</div>'+
+  '<div class="result">خرج‌شده: '+(x.spent/1e8).toFixed(8)+' BTC</div>'+
+  '<div class="result">تعداد تراکنش: '+x.tx+'</div>';
  }catch(e){$('info').textContent=e.message}
 };
 </script>
